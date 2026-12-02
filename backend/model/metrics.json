@@ -1,0 +1,68 @@
+{
+  "model": "ConvNeXt-Tiny (ImageNet-pretrained, fine-tuned 5 epochs with fastai), exported to ONNX and int8-quantized",
+  "dataset": "TrashNet (garythung/trashnet), 5,054 images, 6 classes",
+  "validation": "20% hold-out (RandomSplitter(valid_pct=0.2, seed=42), the split used in training/train.ipynb)",
+  "input_size": 192,
+  "classes": [
+    "cardboard",
+    "glass",
+    "metal",
+    "paper",
+    "plastic",
+    "trash"
+  ],
+  "n_valid": 1010,
+  "accuracy_int8_onnx": 0.9891,
+  "accuracy_original_fastai": 0.9911,
+  "confusion_matrix": [
+    [
+      144,
+      0,
+      0,
+      2,
+      0,
+      0
+    ],
+    [
+      0,
+      189,
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      145,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      246,
+      0,
+      0
+    ],
+    [
+      0,
+      2,
+      0,
+      0,
+      220,
+      1
+    ],
+    [
+      0,
+      0,
+      1,
+      2,
+      0,
+      55
+    ]
+  ],
+  "confusion_matrix_note": "rows = true class, columns = predicted class"
+}

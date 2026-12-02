@@ -16,3 +16,11 @@ dist/
 
 # Jupyter
 .ipynb_checkpoints
+
+# Dataset (download with training/download_dataset.py) and training artifacts
+data/
+training/export.pkl
+training/*.onnx
+.venv/
+.pytest_cache/
+.ruff_cache/

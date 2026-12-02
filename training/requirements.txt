@@ -1,0 +1,11 @@
+# Environment that can load and export the trained fastai model (Python 3.10).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0
+torchvision==0.21.0
+fastai==2.8.12
+fasttransform
+plum-dispatch==2.5.7
+timm
+onnx
+onnxruntime
+datasets  # download_dataset.py
