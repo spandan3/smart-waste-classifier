@@ -8,13 +8,16 @@ trash, and the app shows disposal tips for that category.
 
 ## Highlights
 
-- **98.9% accuracy** on 1,010 held-out photos (TrashNet), with the confusion
-  matrix shown in the app.
-- **Lightweight serving:** the model is exported to ONNX and int8-quantised
-  (115 MB → 29 MB). The API needs only FastAPI, ONNX Runtime and Pillow, with
-  no PyTorch, and classifies an image in about 70 ms on a CPU.
+- **97.4% accuracy** on the 1,010 photos held out during training (TrashNet),
+  with the confusion matrix shown in the app.
+- **Lightweight serving:** the model is exported to ONNX with float16 weights
+  (115 MB → 57 MB, same accuracy). The API needs only FastAPI, ONNX Runtime and
+  Pillow, with no PyTorch, and classifies an image in about 25 ms on a CPU.
 - **Built for phones:** take a photo directly. Images are downscaled in the
   browser before upload, and EXIF rotation is respected.
+- **Safe input handling:** 10 MB / 40-megapixel limits (so a tiny PNG can't
+  decode to gigabytes), 16-bit and transparent images, and clear errors for
+  unreadable files.
 - **Honest output:** the app shows probabilities for every class and flags
   low-confidence predictions with the runner-up.
 
@@ -53,11 +56,20 @@ No photo handy? The page has six sample images to try.
 | Architecture | ConvNeXt-Tiny (ImageNet-pretrained), fine-tuned 5 epochs with fastai |
 | Data | [TrashNet](https://huggingface.co/datasets/garythung/trashnet): 5,054 photos, 6 classes |
 | Input | 192×192, squish-resized, ImageNet normalisation |
-| Validation | 20% random hold-out (seed 42), 1,010 images |
-| Accuracy | **99.1%** original fastai model · **98.9%** int8 ONNX model (served) |
-| Size / speed | 29 MB · about 70 ms per image on a laptop-class CPU |
+| Validation | the 20% hold-out used during training (seed 42), 1,010 images |
+| Accuracy | **97.4%** for both the original fastai model and the served ONNX model |
+| Size / speed | 57 MB · about 25 ms per image on a laptop-class CPU |
 
-The 11 errors are spread across look-alike pairs: glass vs metal, cardboard/trash vs paper, plastic vs glass.
+Most of the 26 errors are look-alike materials: glass mistaken for plastic (5)
+or metal (4), paper for metal (4) and cardboard for paper (3).
+
+**Evaluation note:** an earlier version of this README reported 98.9%. That
+split was rebuilt from an unsorted directory listing, which differs between
+Windows (where the model was trained) and Linux, so most of those "validation"
+images had been used in training. The numbers above use the real hold-out:
+they reproduce the notebook's final validation accuracy exactly, and are scored
+one image at a time through the API's own preprocessing. Dynamic int8
+quantisation was also tried and dropped: it cost 0.8 points and was slower.
 
 **Limitations.** TrashNet photos show one item on a plain white background, so
 accuracy on cluttered, real-world scenes will be lower than the validation
@@ -87,10 +99,14 @@ pip install -r requirements.txt     # Python 3.10 environment with fastai + PyTo
 python download_dataset.py          # TrashNet -> data/train/<class>/
 jupyter notebook train.ipynb        # fine-tune, writes training/export.pkl
 python export_onnx.py               # -> backend/model/waste_classifier.onnx + metrics.json
+
+# a fresh clone has no export.pkl; this recovers the original trained learner:
+git show be32028:backend/model/export.pkl | git lfs smudge > export.pkl
 ```
 
-`export_onnx.py` also re-scores the quantised model on the validation split,
-using the same preprocessing as the API.
+`export_onnx.py` re-scores the exported model on the validation split, one
+image at a time with the API's own preprocessing. The notebook sorts the file
+list so the split is the same on every operating system.
 
 ## Development
 
@@ -119,7 +135,7 @@ training/       notebook, dataset download, ONNX export
 
 - **Backend:** any Python host (Render, Railway, Fly...). `backend/Procfile`
   runs uvicorn. Make sure the host fetches Git LFS files, and set `CORS_ORIGINS`
-  to your frontend URL. The model needs about 200 MB of RAM.
+  to your frontend URL. The API needs about 300 MB of RAM.
 - **Frontend:** Vercel or Netlify with `VITE_API_URL` set to the backend URL.
 
 ## Tech stack

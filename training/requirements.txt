@@ -8,4 +8,5 @@ plum-dispatch==2.5.7
 timm
 onnx
 onnxruntime
+onnxconverter-common
 datasets  # download_dataset.py

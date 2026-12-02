@@ -12,7 +12,7 @@ export function ModelInfo() {
   const steps = [
     ["Photo", "Resized to 192×192 and normalised, exactly as in training."],
     ["ConvNeXt-Tiny", "ImageNet-pretrained CNN, fine-tuned on TrashNet with fastai."],
-    ["ONNX Runtime", "Exported and int8-quantised: 29 MB, about 70 ms per image on a CPU."],
+    ["ONNX Runtime", "Exported with float16 weights: 57 MB, about 25 ms per image on a CPU, no PyTorch needed."],
     ["Guidance", "The predicted class maps to a bin, tips and a fact."],
   ]
 
@@ -38,9 +38,7 @@ export function ModelInfo() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex items-baseline justify-between gap-4">
           <h3 className="font-semibold text-slate-900">Validation results</h3>
-          {info && (
-            <span className="text-3xl font-semibold text-emerald-600">{pct(info.accuracy_int8_onnx)}</span>
-          )}
+          {info && <span className="text-3xl font-semibold text-emerald-600">{pct(info.accuracy)}</span>}
         </div>
         {info ? (
           <>

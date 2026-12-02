@@ -28,7 +28,7 @@ export interface ModelInfo {
   validation: string
   classes: string[]
   n_valid: number
-  accuracy_int8_onnx: number
+  accuracy: number
   accuracy_original_fastai: number
   confusion_matrix: number[][]
 }

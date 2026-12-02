@@ -1,8 +1,9 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from . import classifier
@@ -69,9 +70,20 @@ def categories():
     return GUIDANCE
 
 
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    """Reject oversized uploads before the body is received and spooled to disk."""
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_UPLOAD_BYTES + 64 * 1024:
+        return JSONResponse({"detail": "Images must be under 10 MB."}, status_code=413)
+    return await call_next(request)
+
+
 @app.post("/api/classify", response_model=ClassifyOut)
-async def classify(file: UploadFile = File(...)):
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+def classify(file: UploadFile = File(...)):
+    # A plain (sync) endpoint: FastAPI runs it in a worker thread, so decoding and
+    # inference don't block other requests. The ONNX session is thread-safe.
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Images must be under 10 MB.")
     if not data:

@@ -53,3 +53,38 @@ def test_model_and_category_endpoints(client):
     cats = client.get("/api/categories").json()
     assert set(cats) == set(info["classes"])
     assert cats["trash"]["bin"] == "landfill"
+
+
+def _png(img: Image.Image) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_huge_dimension_images_are_rejected_cheaply(client):
+    # Compresses to well under the upload limit but would need GBs of RAM to decode.
+    bomb = _png(Image.new("RGB", (13000, 13000)))
+    r = client.post("/api/classify", files={"file": ("big.png", bomb, "image/png")})
+    assert r.status_code == 415
+    assert "too large" in r.json()["detail"]
+
+
+def test_16_bit_and_transparent_images_are_handled(client):
+    import numpy as np
+
+    glass = Image.open(FIXTURES / "glass.jpg")
+    sixteen = Image.fromarray(np.asarray(glass.convert("L")).astype(np.uint16) * 256)
+    transparent = glass.convert("RGBA")
+    for img in (sixteen, transparent):
+        r = client.post("/api/classify", files={"file": ("x.png", _png(img), "image/png")})
+        assert r.status_code == 200
+        assert r.json()["category"] == "glass"
+
+
+def test_oversized_body_is_rejected_from_content_length(client):
+    r = client.post(
+        "/api/classify",
+        content=b"x" * 16,
+        headers={"content-type": "multipart/form-data; boundary=x", "content-length": str(50 * 1024 * 1024)},
+    )
+    assert r.status_code == 413

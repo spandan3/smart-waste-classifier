@@ -13,8 +13,15 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      # Cache Git LFS objects so CI doesn't spend the LFS bandwidth quota on every run.
+      - run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+        working-directory: .
+      - uses: actions/cache@v4
         with:
-          lfs: true
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+      - run: git lfs pull
+        working-directory: .
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

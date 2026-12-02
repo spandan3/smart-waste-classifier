@@ -21,17 +21,30 @@ export function Classifier() {
   const [dragging, setDragging] = useState(false)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const requestId = useRef(0)
+  // Object URLs for uploaded photos, so they can be released once nothing shows them.
+  const liveUrls = useRef(new Set<string>())
+  const shown = useRef<{ preview: string | null; history: HistoryItem[] }>({ preview: null, history: [] })
+  shown.current = { preview, history }
 
-  // Release object URLs from uploads when they're no longer shown.
+  const release = (url: string | null, keep: HistoryItem[] = shown.current.history) => {
+    if (!url || !liveUrls.current.has(url) || keep.some((h) => h.preview === url)) return
+    URL.revokeObjectURL(url)
+    liveUrls.current.delete(url)
+  }
+
   useEffect(() => {
-    return () => {
-      if (preview?.startsWith("blob:") && !history.some((h) => h.preview === preview)) URL.revokeObjectURL(preview)
-    }
-  }, [preview, history])
+    const urls = liveUrls.current
+    return () => urls.forEach((u) => URL.revokeObjectURL(u))
+  }, [])
 
-  const classify = async (image: Blob, name: string, previewUrl: string) => {
-    const id = ++requestId.current
-    setPreview(previewUrl)
+  const showPreview = (url: string | null) => {
+    const previous = shown.current.preview
+    setPreview(url)
+    if (previous !== url) release(previous)
+  }
+
+  const classify = async (id: number, image: Blob, name: string, previewUrl: string) => {
+    showPreview(previewUrl)
     setResult(null)
     setError(null)
     setBusy(true)
@@ -39,7 +52,12 @@ export function Classifier() {
       const res = await api.classify(image, name)
       if (id !== requestId.current) return // a newer image was chosen meanwhile
       setResult(res)
-      setHistory((h) => [{ id, preview: previewUrl, result: res }, ...h].slice(0, 6))
+      setHistory((h) => {
+        const next = [{ id, preview: previewUrl, result: res }, ...h]
+        const kept = next.slice(0, 6)
+        next.slice(6).forEach((old) => old.preview !== previewUrl && release(old.preview, kept))
+        return kept
+      })
     } catch (e) {
       if (id === requestId.current) setError((e as Error).message)
     } finally {
@@ -53,14 +71,22 @@ export function Classifier() {
       setError("Please choose an image file (JPEG, PNG or WebP).")
       return
     }
+    // Claim a request id before the (slow) downscale, so a newer pick or "New photo" wins.
+    const id = ++requestId.current
+    setBusy(true)
+    setError(null)
     const small = await downscale(file)
-    classify(small, file.name, URL.createObjectURL(file))
+    if (id !== requestId.current) return
+    const url = URL.createObjectURL(file)
+    liveUrls.current.add(url)
+    classify(id, small, file.name, url)
   }
 
   const onSample = async (url: string, category: string) => {
     try {
+      const id = ++requestId.current
       const blob = await (await fetch(url)).blob()
-      classify(blob, `${category}.jpg`, url)
+      if (id === requestId.current) classify(id, blob, `${category}.jpg`, url)
     } catch {
       setError("Couldn't load the sample image.")
     }
@@ -74,7 +100,7 @@ export function Classifier() {
 
   const reset = () => {
     requestId.current++
-    setPreview(null)
+    showPreview(null)
     setResult(null)
     setError(null)
     setBusy(false)
@@ -196,7 +222,7 @@ export function Classifier() {
                       requestId.current++
                       setBusy(false)
                       setError(null)
-                      setPreview(h.preview)
+                      showPreview(h.preview)
                       setResult(h.result)
                     }}
                     className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200"
